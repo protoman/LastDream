@@ -111,7 +111,14 @@ NumCols:
 ; the six pointers and the colour of text line tn
 TxBuild:
 	subroutine
-	lda tn
+	lda fs
+	cmp #4
+	bne .nt
+	lda bmsg		; the talk screen (fs = 4): line tn of the page is message row bmsg + tn
+	clc
+	adc tn
+	jmp .msgx
+.nt:	lda tn
 	beq .msg
 	cmp #3
 	beq .tgt
@@ -141,7 +148,7 @@ TxBuild:
 	bne .col
 	; ---- line 0: the message, two of its columns may be a number
 .msg:	lda bmsg
-	asl
+.msgx:	asl
 	asl
 	asl
 	sta mi

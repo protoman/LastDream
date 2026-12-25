@@ -3,8 +3,8 @@
 ; one chest at CHEST_X/CHEST_Y that gives 10 gold once and advances the story stage.
 ; Page 0 header: 'L' 'D' version flags map px py facing | play time (3) progress ...
 ; ==============================================================================
-CHEST_X = 15
-CHEST_Y = 14
+CHEST_X = 13
+CHEST_Y = 16
 CHEST_GOLD = 10
 
 ; C=1: no valid save. Otherwise px, py and prog are loaded.
@@ -100,6 +100,9 @@ SetBall subroutine
 
 ; fire: on the chest, open it; anywhere else, save the position
 Action subroutine
+	lda mapbk		; the key's save point and chest are in the world map
+	cmp #MAPBANK
+	bne .no
 	lda INPT4
 	and #$80
 	tax

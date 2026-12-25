@@ -26,6 +26,12 @@ Start:
 	sta ENAM1
 	sta ENABL
 	sta CTRLPF
+	sta NUSIZ0		; the TIA powers up with random values: no stray copies of the hero
+	sta NUSIZ1
+	sta VDELP0
+	sta VDELP1
+	sta REFP0
+	sta REFP1
 	jmp GameStart
 
 
@@ -33,10 +39,14 @@ GameStart:
 	subroutine
 .rel:	lda INPT4		; wait until fire is let go
 	bpl .rel
-	jsr SkDetect		; the game needs a SaveKey
+	FCALL SkDetect		; the game needs a SaveKey (the driver is in the fight bank)
 	bcc .key
 	jmp NoKey
-.key:	lda #15			; a new game starts here, unless the key says otherwise
+.key:	lda #MAPBANK		; the world map, the battle art
+	sta mapbk
+	lda #ARTBANK
+	sta artbk
+	lda #15			; a new game starts here, unless the key says otherwise
 	sta px
 	lda #16
 	sta py
@@ -50,6 +60,16 @@ GameStart:
 	bcc .loaded
 	FCALL NewGame
 .loaded:
+	IFCONST STARTTOWN		; screenshots: start inside the town (STARTTALK = n: talking to NPC n)
+	lda #TOWNBANK
+	sta mapbk
+	ENDIF
+	IFCONST STARTTALK
+	lda #STARTTALK
+	sta npc
+	lda #2
+	sta mode
+	ENDIF
 	IFCONST STARTX
 	lda #STARTX		; screenshots: start somewhere else
 	sta px
@@ -61,8 +81,7 @@ GameStart:
 	lda #$80
 	sta oldfire
 	sta PLb+8		; sentinel: the kernel stops when it loads this row
-	lda #COL_GRASS
-	sta COLUBK
+	jsr SetBg
 	FCALL SetBall
 	lda #$32		; score mode (left/right half colours), 8 pixel ball
 	sta CTRLPF
@@ -89,7 +108,11 @@ MainLoop:
 	subroutine
 	lda mode
 	beq .map
+	cmp #2
+	beq .talk
 	jsr FightRun		; a fight: returns when it is won (a loss restarts from the key)
+	jmp .map
+.talk:	jsr TalkRun		; a town talk screen: returns when the last page is read
 .map:	DOVSYNC
 	lda #44
 	sta TIM64T
@@ -108,6 +131,7 @@ MainLoop:
 .b4:	lda #TABBANK
 .bsel:	sta $3F
 	jsr HeroPrep		; the hero's row, from the rows just built
+	jsr NpcPos
 	lda INSTAT		; the timer already ran out: too much work, background goes red
 	bpl .vok
 	lda #COL_FAIL
@@ -143,6 +167,28 @@ MainLoop:
 ; ---------------------------------------------------------------------------
 Input:
 	subroutine
+	lda mapbk		; in the town fire talks to the NPC in front of the hero
+	cmp #MAPBANK
+	beq .nofire
+	lda INPT4
+	and #$80
+	tax
+	lda oldfire
+	stx oldfire
+	cmp #$80		; released before ...
+	bne .nofire
+	txa
+	bne .nofire		; ... and pressed now
+	jsr FrontTile
+	sec
+	sbc #8
+	cmp #NPC_COUNT		; tile ids 8 + n are the NPCs
+	bcs .nofire
+	sta npc
+	lda #2
+	sta mode
+	rts
+.nofire:
 	IF MAPPER == MAPPER_3E
 	IF DEMO >= 2
 	lda #$80
@@ -171,7 +217,11 @@ Input:
 	IF DEMO
 	lda #$7F
 	ELSE
+	IFCONST AUTOUP			; screenshots: hold the stick up
+	lda #$EF
+	ELSE
 	lda SWCHA
+	ENDIF
 	ENDIF
 	ldx px
 	ldy py
@@ -203,11 +253,14 @@ Input:
 	jsr MapPtr
 	ldy #0
 	lda (mp),y
-	and #$FE		; sea (2) and mountains (3) block
-	cmp #2
-	beq .none
-	lda (mp),y
 	sta ftrn
+	tax
+	lda BLOCK,x
+	bne .none
+	cpx #4			; the city of the world map: into the town
+	beq .enter
+	cpx #5			; the gate of the town: back to the world map
+	beq .leave
 	lda nx
 	sta px
 	lda ny
@@ -219,6 +272,9 @@ Input:
 	and #1
 	sta anim
 	jsr SetCam
+	lda mapbk		; no fights in the town
+	cmp #MAPBANK
+	bne .none
 	lda ftrn		; grass and forest only: sea, cities and the rest are safe
 	cmp #2
 	bcs .none
@@ -229,6 +285,48 @@ Input:
 	lda #1
 	sta mode		; a fight starts after this frame
 .none:	rts
+.enter:	ldx face		; into the town through the gate of the side the hero came from (moving up = from the south)
+	lda ENTX,x
+	sta px
+	lda ENTY,x
+	sta py
+	lda #TOWNBANK
+	sta mapbk
+	bne .swap
+.leave:	ldx face		; out of the gate the hero walked through: to the world tile outside the city on that side
+	lda LEVX,x
+	sta px
+	lda LEVY,x
+	sta py
+	lda #MAPBANK
+	sta mapbk
+.swap:	lda #MOVEDELAY
+	sta mvd
+	SELMAP			; the rows of the overscan are built from the new map
+	jsr SetBg
+	jmp SetCam
+
+; the tile the hero looks at (A = its id)
+FrontTile:
+	subroutine
+	ldx px
+	ldy py
+	lda face
+	beq .d
+	cmp #2
+	bcc .u
+	beq .l
+	inx
+	bne .go
+.d:	iny
+	bne .go
+.u:	dey
+	bne .go
+.l:	dex
+.go:	jsr MapPtr
+	ldy #0
+	lda (mp),y
+	rts
 
 	IF MAPPER == MAPPER_3E
 Plant:
@@ -264,6 +362,19 @@ SetCam:
 	sec
 	sbc #4
 	sta cy
+	FCALL NpcFind		; the NPC in view (fight bank); back to the map's bank
+	SELMAP
+	rts
+
+; the ground colour of the map in view: a town stands on rock
+SetBg:
+	subroutine
+	lda #COL_GRASS
+	ldx mapbk
+	cpx #TOWNBANK
+	bne .s
+	lda #COL_ROCK
+.s:	sta COLUBK
 	rts
 
 ; X = x, Y = y  ->  mp = WINBASE + y*32 + x
@@ -342,9 +453,17 @@ BuildRows:
 	ldx row
 	cpx #PROW
 	bne .np
-	and #$FE		; the player's tile is left empty: the ball is drawn there
-	ora #$80		; and this row carries the "ball on" flag
-.np:	sta PRb,x
+	and #$FE		; the player's tile is left empty: the hero is drawn there
+	ora #$80		; and this row carries the "hero" flag
+.np:	inx			; the NPC's row (no lit tile in it): $A0 = the NPC alone, $C0 = the NPC in the hero's row
+	cpx nrw
+	bne .nx
+	lda #$A0
+	cpx #PROW+1
+	bne .nx
+	lda #$C0
+.nx:	dex
+	sta PRb,x
 	lda mp
 	clc
 	adc #32
@@ -377,12 +496,25 @@ SetHorizPos:
 
 	include "fightrun.asm"
 	include "battle.asm"
-	include "savekey.asm"
 
 ; ---------------------------------------------------------------------------
 ; Small tables: kind of a tile id (0 grass, 1 forest, 2 sea, 3 city), kind -> bits 5-6
 ; ---------------------------------------------------------------------------
-KINDT:	.byte 0,1,2,4,3,3,3,3	; tile id -> kind (4 = mountains: kind bits 0, but pattern bits set)
+; tile id -> kind (4 = mountains: kind bits 0, but pattern bits set; 5 = the gate and 8..11 = NPCs: look like grass,
+; the NPCs are P0 sprites)
+;           0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+KINDT:	.byte 0,1,2,4,3,0,3,3,0,0,0,0,1,1,1,1
 KSH:	.byte $00,$20,$40,$60,$00
+; the hero's face = the direction it moved: 0 down, 1 up, 2 left, 3 right
+; arrival in the town, just inside the gate of the far side: north, south, east, west
+ENTX:	.byte 15,15,26,5
+ENTY:	.byte 4,27,15,15
+; arrival on the world map, just outside the city on the side of the gate: south, north, west, east
+LEVX:	.byte CITY_X,CITY_X,CITY_X-1,CITY_X+2
+LEVY:	.byte CITY_Y+2,CITY_Y-1,CITY_Y,CITY_Y
+; 1 = the hero cannot walk there: sea, mountains, houses, NPCs, the town's tree wall
+BLOCK:	.byte 0,0,1,1,0,0,1,1,1,1,1,1,1,1,1,1
+
+	include "npcmap.inc"
 
 	echo "engine size:", (* - ENGINE_START), "bytes of 2048"

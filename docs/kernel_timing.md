@@ -68,3 +68,27 @@ The hero's row is NOT banded (flat tone A): its lines have no spare cycles for a
 * The water: a second copy of the tables bank (TABBANK2 = 7) assembled with the sea tone A swapped with tone B; MainLoop
   picks the bank from bit 5 of `wcnt` (32 frames each), so every sea band changes tone: a ripple. HeroPrep and the kernel run in
   whichever copy is selected, the hero's frames are identical in both. Cost: 1 byte of RAM, 17 bytes in the fixed bank, one more bank.
+
+## NPC sprites on the town map (draft 10)
+
+An NPC is a P0 sprite (the hero is P1). Only one NPC may be in view at a time, and the row an NPC stands on has no lit
+tile within 9 tiles, so that row is drawn without the playfield ("sprite-only row"). `tools/mkmap.py` checks both rules
+(and writes `gen/npcpos.inc`); the town has three NPCs on x = 15, at y = 25, 17 and 9 (8 rows apart: the view is 8 rows).
+
+- `NpcFind` (fight bank, `FCALL` from `SetCam` and after a fight / talk) finds the NPC in view: its row (`nrw`, as `rw` counts
+  it), its x (`nxp`) and its art pointers (`nsp`, `ncp`). The variables overlay the enemy slots (`ehp`, `ety`), free on the map.
+- `BuildRows` marks that row: right byte `$A0` (the NPC alone) or `$C0` (the NPC in the hero's row); both have pattern 0, so
+  the first line writes an empty playfield. The NPC tiles are grass for the playfield (`KINDT`).
+- `NpcPos` (vertical blank): `HMCLR`, `SetHorizPos` for P0, `HMOVE`. P1 keeps its place (HMP1 = 0).
+- The kernel's `.hero` entry (line 2) tests `Y` (the right byte): `$A0` -> `.npc`, `$C0` -> `.both`, else the hero row as before.
+  `.npc`: lines 3..23 write `GRP0` and `COLUP0` from the pointers; `.both` adds `GRP1` / `COLUP1` for the hero (the NPC first:
+  it can stand at x = 4, cycle 24); line 24 zeroes both sprites and loads the next row like the other setup lines.
+- The hero row's line 2 gained 8 cycles for the two tests, so 3 `nop`s and the `bit` were removed; `tools/check_kernel.py`: 0 violations. `tools/test_npc.py` walks the town: 262 lines in every frame, the NPC drawn on exactly
+  the lines its art has, none when out of view, the hero always drawn.
+
+Space: the art of the NPCs (21 + 21 bytes each) is in the fixed bank (the kernel reads it through pointers while its own bank
+is selected). The hero's colour arrays are stored once per view (two walking frames share them) to make room in banks 4 / 7.
+
+## Ground colour
+
+`COLUBK` is the ground: `SetBg` picks `COL_GRASS` in the world and `COL_ROCK` in a town (also on the talk screen).

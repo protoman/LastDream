@@ -33,7 +33,8 @@ tPtr = tp
 ; ---- vblank part: both players are sprites, in their columns
 BattleSetup:
 	subroutine
-	SELROM ARTBANK
+	lda artbk		; ARTBANK (fight) or TALKBANK: the same code and table layout in both
+	sta $3F
 	lda #0
 	sta GRP0
 	sta GRP1
@@ -53,8 +54,7 @@ BattleSetup:
 	sta NUSIZ0
 	lda #0
 	sta NUSIZ1
-	lda #COL_GRASS
-	sta COLUBK
+	jsr SetBg		; the ground of the place: grass in the fields, rock in a town
 	lda #XE
 	ldx #0
 	jsr PosObj
@@ -92,7 +92,8 @@ PosObj:
 ; ---- the picture: 192 lines
 BattleKernel:
 	subroutine
-	SELROM ARTBANK
+	lda artbk		; ARTBANK (fight) or TALKBANK: the same code and table layout in both
+	sta $3F
 	sta WSYNC
 	lda #0
 	sta VBLANK

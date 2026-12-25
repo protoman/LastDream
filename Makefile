@@ -4,8 +4,13 @@ ROMS = bin/last_dream_3e.bin bin/last_dream_3f.bin bin/last_dream_sb.bin
 
 all: $(ROMS)
 
-gen/map.inc gen/mapinfo.inc: tools/mkmap.py
+gen/map.inc gen/town.inc gen/mapinfo.inc: tools/mkmap.py
 	python3 tools/mkmap.py gen
+
+# the battle / talk art, the hero frames (game/)
+ART = gen/art_tab.inc gen/art_dat.inc gen/art_ids.inc gen/talk_tab.inc gen/talk_dat.inc gen/talk_npcs.inc gen/hero.inc
+$(ART): tools/mkart.py
+	python3 tools/mkart.py gen
 
 bin/last_dream_3e.bin: $(SRC) gen/map.inc
 	@mkdir -p bin
@@ -80,10 +85,10 @@ shots-rom: gen_rom/banks.bin $(wildcard gfx_rom/*)
 
 # table driven kernel, 3F only (game/)
 GAME = $(wildcard game/*.asm game/*.inc)
-bin/last_dream.bin: $(GAME) gen/map.inc
+bin/last_dream.bin: $(GAME) gen/map.inc gen/town.inc $(ART)
 	@mkdir -p bin
 	cd game && $(DASM) main.asm -f3 -DMAPPER=1 -I../gen -o../$@ -l../bin/last_dream.lst -s../bin/last_dream.sym
 game: bin/last_dream.bin
-shots-game: $(GAME) gen/map.inc
+shots-game: $(GAME) gen/map.inc gen/town.inc $(ART)
 	cd game && $(DASM) main.asm -f3 -DMAPPER=1 -DAUTOSTART=1 -I../gen -o../bin/shot_3f_tbl.bin -s../bin/shot_3f_tbl.sym >/dev/null
 	cd game && $(DASM) main.asm -f3 -DMAPPER=1 -DAUTOSTART=1 -DDEMO=1 -I../gen -o../bin/demo_3f_tbl.bin >/dev/null

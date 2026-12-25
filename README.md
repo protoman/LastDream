@@ -108,6 +108,24 @@ Checks: `tools/test_savekey.py`, `tools/test_fight.py`, `tools/check_kernel.py` 
 its window). `tools/snap.sh` takes Stella snapshots on a hidden virtual display (Xvfb). Screenshots in `screenshots/`.
 Not tried on the cart.
 
+## NPC sprites and the rock ground
+
+NPCs are real sprites on the town map (P0), one in view at a time, and the town stands on grey rock. See
+`docs/kernel_timing.md` ("NPC sprites on the town map"). `tools/test_npc.py` checks them.
+
+## Four gates
+
+The town has a gate on each side. Walking into the city from a side puts the hero just inside the gate of that side
+(`ENTX` / `ENTY` in `game/engine.asm`); walking out of a gate puts it on the world tile outside the city on that side
+(`LEVX` / `LEVY`), so holding the stick never loops. `tools/test_gates.py` checks all four.
+
 ## License
 
 GNU General Public License, version 2 (see `LICENSE`).
+
+## Town and NPCs
+Walk onto the city of the world map to enter the town (`tools/mkmap.py` draws both maps; the tile ids are in its header and in
+`game/engine.asm`, tables KINDT / BLOCK). In the town fire talks to the NPC the hero faces (tile ids 8..11 = NPC 0..3). The talk
+screen reuses the battle kernel with a second art bank (`TALKBANK`; `tools/mkart.py`, list `NPCS`, holds the sprites and the pages:
+4 lines of 12 characters). The gate in the south wall leads back. `tools/test_town.py` walks through all of it headless.
+Known limit: on the map the NPCs are brown two-tone blocks (sprites for NPCs on the map need a new kernel); the talk screen shows their sprite.

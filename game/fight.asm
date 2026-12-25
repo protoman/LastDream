@@ -465,3 +465,49 @@ FWin subroutine
 
 ; ---- the save game logic lives in this bank too (the fixed bank is full)
 	include "save.asm"
+	include "savekey.asm"
+
+; ---- the NPC in view (the town has no two in view together: tools/mkmap.py checks it): its row, x and art.
+; Called with FCALL after every change of the camera (SetCam); returns with the fight bank selected.
+NpcFind:
+	subroutine
+	lda #0
+	sta nrw
+	lda mapbk
+	cmp #TOWNBANK
+	bne .done
+	ldx #NPC_COUNT-1
+.l:	lda NPCY,x
+	sec
+	sbc cy
+	cmp #8			; the row in view
+	bcs .n
+	tay
+	lda NPCX,x
+	sec
+	sbc cx
+	cmp #10			; the column in view
+	bcs .n
+	asl
+	asl
+	asl
+	asl
+	clc
+	adc #1			; the sprite starts 3 pixels after this position (the hero: x 81 -> 84)
+	sta nxp
+	iny
+	sty nrw
+	lda NSLO,x
+	sta nsp
+	lda NSHI,x
+	sta nsp+1
+	lda NCLO,x
+	sta ncp
+	lda NCHI,x
+	sta ncp+1
+	rts
+.n:	dex
+	bpl .l
+.done:	rts
+	include "npcpos.inc"
+	include "npctab.inc"

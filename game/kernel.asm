@@ -120,7 +120,11 @@ KernelW:
 	jmp .second		; (the hero's row is right below: a branch could not reach it from here)
 ; ---- the hero's row. Entered at cycle 3 of its second line. The registers X and Y are not needed any more:
 ; the last line makes them again for the next row.
-.hero:	lda HL0			; line 2: no hero pixels yet, only the playfield (windows: left PF0 <22.7, PF1 <28, PF2 <38.7;
+.hero:	cpy #$A0		; a row with an NPC (no lit tile in it, see below): Y = its right byte, $A0 / $C0
+	beq .npc
+	cpy #$C0
+	beq .both
+	lda HL0			; line 2: no hero pixels yet, only the playfield (windows: left PF0 <22.7, PF1 <28, PF2 <38.7;
 	sta PF0			; right PF0 27.7..49, PF1 38.3..54.3, PF2 49..65)
 	lda HL1
 	sta PF1
@@ -135,15 +139,56 @@ KernelW:
 	lda HR1
 	sta PF1
 	lda HR2
-	nop
-	nop
-	nop
-	bit $80		; (3 cycles of nothing: a RAM read; never $00-$3F, the 3F cart claims it)
 	sta PF2
 	ldy #20
 	ldx HZC
 	sta WSYNC
 	jmp .hb3		; (hero line 3 is the end of the first band: tone A, then B follows)
+;
+; ---- an NPC row (P0, drawn like the hero but from its own pointers). Its row has no lit tile within 9 tiles
+; (tools/mkmap.py checks it), so the playfield stays empty: nothing is written to it, and COLUP0 / COLUP1 are free
+; for the sprites. Entered in line 2 (nothing is drawn there); lines 3..23 draw, line 24 sets the next row up.
+.npc:	ldy #20
+	sta WSYNC
+.nl:	lda (nsp),y
+	sta GRP0
+	lda (ncp),y
+	sta COLUP0
+	dey
+	sta WSYNC
+	bpl .nl
+	bmi .nlast
+; the NPC and the hero in one row: the same, with the hero (P1) added
+.both:	ldy #20
+	sta WSYNC
+.bl:	lda (nsp),y
+	sta GRP0		; (first: the NPC can stand at the left edge, x = 4, cycle 24)
+	lda (ncp),y
+	sta COLUP0
+	lda (HSP),y
+	sta GRP1		; the hero starts at x = 84, cycle 50.7
+	lda (HCP),y
+	sta COLUP1
+	dey
+	sta WSYNC
+	bpl .bl
+.nlast:	lda #0			; line 24: the sprites off, the next row's bytes (like the hero's last line)
+	sta GRP0
+	sta GRP1
+	ldx rw
+	lda PLb,x
+	sta nl
+	ldy PRb,x
+	ldx nl
+	lda CTX,x
+	sta COLUP0
+	sta WSYNC
+	beq .exit3
+	jmp .first
+.exit3:	lda #2
+	sta VBLANK
+	rts
+
 	MAC HCORE		; one hero line, entered at cycle 3 (the right colour is in X, the line in Y)
 	lda HL0
 	sta PF0			; write at 8
@@ -290,5 +335,18 @@ KernelW:
 .exit:	lda #2
 	sta VBLANK
 	rts
+
+; the NPC sprite is placed in the vertical blank (P1, the hero, stays where it is)
+NpcPos:
+	subroutine
+	lda nrw
+	beq .none
+	sta HMCLR
+	lda nxp
+	ldx #0
+	jsr SetHorizPos
+	sta WSYNC
+	sta HMOVE
+.none:	rts
 
 	include "hero.inc"

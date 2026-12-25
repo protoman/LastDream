@@ -29,6 +29,8 @@ DEMO = 0		; 1 = hold right, 2 = hold right + press fire once per step (tests onl
 
 MAPBANK = 3		; ROM bank that holds the 32x32 map
 TABBANK2 = 7		; a copy of the tables bank in which the two blues of the water are swapped
+TALKBANK = 8		; the talk screen: a second art bank (same tables and code layout as ARTBANK, other data)
+TOWNBANK = 9		; the town map (32 x 32 like the world map)
 TABBANK = 4		; ROM bank with the kernel tables (tabs.inc)
 ARTBANK = 6		; ROM bank with the battle art (gen/art.inc), selected while the battle picture is drawn
 FBANK = 5		; ROM bank with the fight code and tables (fight.asm); never selected while the kernel runs
@@ -43,6 +45,7 @@ MOVEDELAY = 7		; frames between two steps
 
 ; NTSC colours (PAL-M uses the same timing, the hues differ a little)
 COL_GRASS  = $C8
+COL_ROCK   = $06		; the ground of a town built on rock (the background colour of the map)
 COL_FOREST = $C2
 COL_SEA    = $88		; the second tone of every colour is this one eor BANDX
 BANDX      = $04
@@ -69,7 +72,8 @@ COL_NA     = $04
 	lda #0
 	sta $3E
 	ELSE
-	SELROM MAPBANK
+	lda mapbk		; MAPBANK (world) or TOWNBANK
+	sta $3F
 	ENDIF
 	ENDM
 

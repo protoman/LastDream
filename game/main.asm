@@ -25,6 +25,8 @@ lc	ds 1
 rw	ds 1
 nl	ds 1
 wcnt	ds 1			; map frame counter: the water swaps its tones every 32 frames
+mapbk	ds 1			; the bank of the map in view: MAPBANK (world) or TOWNBANK
+artbk	ds 1			; the art bank of the battle / talk screen
 cL	ds 1			; the row's left colour (tone A), kernel
 cR	ds 1			; the row's right colour
 bm	ds 1			; 0 in a band of tone A, BANDX in a band of tone B
@@ -76,6 +78,14 @@ ftmp2	ds 1
 ftmp3	ds 1
 ; the battle kernel's pointers live where the map keeps its view rows (not used during a fight; the
 ; sentinel PLb+8 is put back when the fight ends): 12 bytes of text pointers + 8 of sprite pointers
+opx = rwxp		; where the world map was left (the town: no fights, so the reward bytes are free)
+opy = rwxp+1
+npc = fa		; the town talk screen (no fight runs then): the NPC, its page counter
+dpg = ftm
+nsp = ehp		; the NPC sprite in view (town map): 2 bytes shape pointer, 2 bytes colour pointer (the enemy slots
+ncp = ehp+2		; are free while the map runs; NpcFind makes them again whenever the map comes back)
+nrw = ety		; the row (1..8, as the kernel counts: rw) it is on, 0 = no NPC in view
+nxp = ety+1		; its x position for SetHorizPos
 tp = PLb
 sp = PRb+3
 VAREND = *
@@ -136,10 +146,22 @@ SEAC	SET COL_SEA ^ BANDX
 	include "fight.asm"
 	ELSE
 	IF BANKNO == ARTBANK
-	include "art.inc"
+	include "art_tab.inc"
 	include "battletx.asm"
+	include "art_dat.inc"
+	ELSE
+	IF BANKNO == TALKBANK
+	include "talk_tab.inc"
+	include "battletx.asm"
+	include "talk_dat.inc"
+	include "talk_npcs.inc"
+	ELSE
+	IF BANKNO == TOWNBANK
+	include "town.inc"
 	ELSE
 	.byte 0			; (raw output starts at the first byte written)
+	ENDIF
+	ENDIF
 	ENDIF
 	ENDIF
 	ENDIF
