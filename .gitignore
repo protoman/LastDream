@@ -1,0 +1,11 @@
+# build output and generated files (make rebuilds them)
+bin/
+gen/
+gen_gfx/
+gen_rom/
+# scratch and old test ROMs
+tmp/
+release/old/
+.stella_base/
+*.lst
+*.sym
