@@ -107,3 +107,7 @@ text from the 3x5 font, see `game/battle.asm`, `tools/mkart.py`) and the hero as
 Checks: `tools/test_savekey.py`, `tools/test_fight.py`, `tools/check_kernel.py` (every TIA write of the map picture against
 its window). `tools/snap.sh` takes Stella snapshots on a hidden virtual display (Xvfb). Screenshots in `screenshots/`.
 Not tried on the cart.
+
+## License
+
+GNU General Public License, version 2 (see `LICENSE`).
